@@ -30,10 +30,10 @@ The copy log stays in the destination folder. It records relative paths, byte co
 
 ## Code layout
 
-- \`Sources/PhotoCopy/Devices\` reads the iPhone catalog, handles USB transfers and previews, and checks optional Photos matches.
-- \`Sources/PhotoCopy/Import\` manages destination settings, date selection and batch progress.
-- \`Sources/PhotoCopy/Inspection\` handles large-file browsing and verification before deletion.
-- \`Sources/PhotoCore/Archive\` owns archive paths, the copy log, writes and checksum verification.
+- `Sources/PhotoCopy/Devices` reads the iPhone catalog, handles USB transfers and previews, and checks optional Photos matches.
+- `Sources/PhotoCopy/Import` manages destination settings, date selection and batch progress.
+- `Sources/PhotoCopy/Inspection` handles large-file browsing and verification before deletion.
+- `Sources/PhotoCore/Archive` owns archive paths, the copy log, writes and checksum verification.
 
 ## Build
 
