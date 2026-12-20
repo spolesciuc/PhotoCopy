@@ -5,7 +5,6 @@ public struct VolumeSpace {
     public let free: Int64
     public let block: Int64
     public let fat32: Bool
-    // Allow room for the journal, folders and other writes during import.
     public var budget: Int64 { max(0, free - min(64_000_000, free / 50)) }
     public init(free: Int64, block: Int64, fat32: Bool) {
         self.free = free
@@ -106,7 +105,6 @@ public struct PeriodCatalog {
         }
     }
 
-    // Take whole months, newest first. Skip months with unknown sizes.
     public func fitting(omitLarge: Bool) -> Set<Int> {
         guard var remaining = disk?.budget else { return [] }
         var chosen = Set<Int>()

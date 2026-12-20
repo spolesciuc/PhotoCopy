@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import PhotoCore
 
 func fileSize(_ bytes: Int64) -> String {
@@ -15,7 +14,7 @@ final class ImportModel: ObservableObject {
     @Published private(set) var destination: URL
     @Published var videos = true {
         didSet {
-            UserDefaults.standard.set(videos, forKey: "includeMovies")
+            preferences.saveVideoPreference(videos)
             refreshCatalog()
         }
     }
@@ -36,8 +35,12 @@ final class ImportModel: ObservableObject {
     private(set) var videoCount = 0
     private var totalBytes: Int64?
     var sizeText: String { totalBytes.map(fileSize) ?? "" }
+
+    private let preferences = ImportPreferences()
     private let usb = USBSource()
-    @Published var inspectionBusy = false { didSet { usb.copying = inspectionBusy } }
+    private var started = false
+    @Published private(set) var inspectionBusy = false
+    private var transferring: Bool { busy || inspectionBusy }
     var hasUSBFiles: Bool {
         if case .ready = state { return !usb.records.isEmpty }
         return false
@@ -57,14 +60,8 @@ final class ImportModel: ObservableObject {
         (destination.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
     }
     init() {
-        let prefs = UserDefaults.standard
-        let fallback = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PhotoCopy", isDirectory: true)
-        // Keep the previous default when upgrading an existing archive.
-        let legacy = fallback.deletingLastPathComponent().appendingPathComponent(AppLanguage.ru.text("appTitle"))
-        destination = prefs.url(forKey: "targetFolder") ??
-            (FileManager.default.fileExists(atPath: legacy.path) ? legacy : fallback)
-        videos = prefs.object(forKey: "includeMovies") as? Bool ?? true
+        destination = preferences.destination
+        videos = preferences.videos
         usb.changed = { [weak self] next in
             guard let self else { return }
             if self.busy {
@@ -78,6 +75,8 @@ final class ImportModel: ObservableObject {
     }
 
     func start() {
+        guard !started else { return }
+        started = true
         checkSpace()
         usb.start()
     }
@@ -93,11 +92,11 @@ final class ImportModel: ObservableObject {
             return
         }
         let identity = usb.phone?.persistentIDString ?? usb.phone?.uuidString ?? deviceName
-        let key = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+        let key = preferences.collectionKey(for: identity)
         if key != collection {
             collection = key
-            chosen = Set(UserDefaults.standard.array(forKey: "months-" + key) as? [Int] ?? [])
-            previousBatch = Set(UserDefaults.standard.array(forKey: "last-" + key) as? [Int] ?? [])
+            chosen = preferences.selectedMonths(for: key)
+            previousBatch = preferences.lastBatch(for: key)
             omitLarge = false
         }
         photoCount = items.lazy.filter { $0.kind == .photo }.count
@@ -112,7 +111,7 @@ final class ImportModel: ObservableObject {
         checkSpace()
         refreshCatalog()
         guard case let .ready(items, _) = state,
-              FileManager.default.fileExists(atPath: destination.appendingPathComponent(".photocopy-v1.jsonl").path) else { return }
+              Archive.hasJournal(in: destination) else { return }
         checking = true
         receiptTask = Task {
             let existing = await Archive.priorCopies(items, folder: destination)
@@ -141,17 +140,18 @@ final class ImportModel: ObservableObject {
     func pick(_ months: Set<Int>, omitting: Bool) {
         chosen = months.intersection(catalog.months)
         omitLarge = omitting && disk?.fat32 == true
-        UserDefaults.standard.set(Array(chosen), forKey: "months-" + collection)
+        preferences.saveSelection(chosen, for: collection)
         showPeriods = false
     }
 
     func refresh() {
-        guard !busy else { return }
+        guard !transferring else { return }
         report = nil
         usb.start()
     }
 
     func pickDirectory() {
+        guard !transferring else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -163,7 +163,7 @@ final class ImportModel: ObservableObject {
             ? destination : destination.deletingLastPathComponent()
         if panel.runModal() == .OK, let url = panel.url {
             destination = url
-            UserDefaults.standard.set(url, forKey: "targetFolder")
+            preferences.saveDestination(url)
             omitLarge = false
             checkReceipts()
         }
@@ -180,7 +180,11 @@ final class ImportModel: ObservableObject {
     }
 
     func mainAction() {
-        if busy { stopCopy(); return }
+        guard !inspectionBusy else { return }
+        if busy {
+            stopCopy()
+            return
+        }
         if let result = report {
             report = nil
             if result.success && !catalog.months.isEmpty {
@@ -197,18 +201,20 @@ final class ImportModel: ObservableObject {
         let items = catalog.select(chosen, omitLarge: omitLarge)
         guard !items.isEmpty else { return }
         let periods = chosen.intersection(catalog.months)
+        let batchCollection = collection
+        let target = destination
         progress = CopyStatus(total: items.count)
         usb.copying = true
         copyTask = Task {
             let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled],
                                                                   reason: tr("copyActivity"))
             defer { ProcessInfo.processInfo.endActivity(activity) }
-            let result = await Archive.copy(items, to: destination) { [weak self] status in
+            let result = await Archive.copy(items, to: target) { [weak self] status in
                 self?.progress = status
             }
             if result.success {
                 previousBatch = periods
-                UserDefaults.standard.set(Array(periods), forKey: "last-" + collection)
+                preferences.saveBatch(periods, for: batchCollection)
             }
             report = result
             progress = nil
@@ -219,7 +225,20 @@ final class ImportModel: ObservableObject {
         }
     }
 
+    func beginInspection() -> Bool {
+        guard !transferring else { return false }
+        inspectionBusy = true
+        usb.copying = true
+        return true
+    }
+
+    func finishInspection() {
+        inspectionBusy = false
+        usb.copying = false
+    }
+
     func stopCopy() {
+        guard busy else { return }
         stopping = true
         copyTask?.cancel()
     }

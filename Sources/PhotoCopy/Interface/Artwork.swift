@@ -13,7 +13,6 @@ extension Color {
     static let paper = Color(rgb: 0xF6F8F6)
 }
 
-// One small vector landscape, shared by the window artwork and the app icon.
 struct Landscape: View {
     var body: some View {
         Canvas { context, size in

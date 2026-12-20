@@ -160,7 +160,6 @@ extension ArchiveTests {
     }
 
     func testFullImageFileByteForByte() async throws {
-        // A 1x1 PNG with an actual image payload.
         let data = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!
         let source = folder.appendingPathComponent("sample.png")
         try data.write(to: source)

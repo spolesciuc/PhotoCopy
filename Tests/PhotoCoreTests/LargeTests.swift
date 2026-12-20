@@ -60,4 +60,35 @@ final class LargeTests: XCTestCase {
             XCTFail("Vanished backup accepted")
         } catch {}
     }
+
+    func testComparisonRejectsCopyChangedAndRestoredWhileReading() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let original = Data("abcd".utf8)
+        let media = Media(id: "movie", name: "example.mp4", date: nil, size: 4, kind: .video) {
+            try original.write(to: $0)
+        }
+        let report = await Archive.copy([media], to: folder) { _ in }
+        XCTAssertTrue(report.success)
+        let copy = try await Archive.checkedCopy(media, in: folder)
+        let writer = try FileHandle(forWritingTo: copy)
+        defer { try? writer.close() }
+
+        do {
+            _ = try await Archive.compare(media, in: folder) { offset, _ in
+                try writer.seek(toOffset: 0)
+                if offset == 0 {
+                    let changed = Data("AB".utf8)
+                    try writer.write(contentsOf: changed)
+                    return changed
+                }
+                try writer.write(contentsOf: original.prefix(2))
+                return Data(original.suffix(2))
+            }
+            XCTFail("Accepted bytes that did not match the original receipt")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, tr("mismatch"))
+        }
+        XCTAssertEqual(try Data(contentsOf: copy), original)
+    }
 }

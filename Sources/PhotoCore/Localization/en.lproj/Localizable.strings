@@ -167,6 +167,7 @@
 "subtitle" = "Save originals to your Mac or a USB drive";
 "summary" = "New — %@     Already saved — %@     Remaining — %@";
 "temporaryPreview" = "The temporary preview copy is removed when you close this window.";
+"transferInProgress" = "Another USB download is already in progress.";
 "trust" = "Allow the connection on your Mac and tap Trust on your iPhone. Then refresh the list.";
 "type" = "Type";
 "unavailable" = "Folder unavailable. Check the drive.";

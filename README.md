@@ -28,6 +28,13 @@ Deletion requires a verified copy and a separate confirmation. When USB deletion
 
 The copy log stays in the destination folder. It records relative paths, byte counts, checksums and hashed file identifiers.
 
+## Code layout
+
+- \`Sources/PhotoCopy/Devices\` reads the iPhone catalog, handles USB transfers and previews, and checks optional Photos matches.
+- \`Sources/PhotoCopy/Import\` manages destination settings, date selection and batch progress.
+- \`Sources/PhotoCopy/Inspection\` handles large-file browsing and verification before deletion.
+- \`Sources/PhotoCore/Archive\` owns archive paths, the copy log, writes and checksum verification.
+
 ## Build
 
 Install the Xcode command-line tools or Xcode with a macOS SDK. The app uses SwiftUI, ImageCaptureCore, AVFoundation, PhotoKit and CryptoKit.
@@ -37,4 +44,4 @@ swift test
 ./build.sh
 ```
 
-The script creates an ad hoc signed app and a ZIP under `dist/`. The release ZIP is ad hoc signed. You can build and run the app locally if Gatekeeper blocks the download.
+The script creates an ad hoc signed app and a ZIP under `dist/`. The release ZIP targets Apple Silicon and is ad hoc signed. You can build and run the app locally if Gatekeeper blocks the download.

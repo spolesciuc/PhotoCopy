@@ -167,6 +167,7 @@
 "subtitle" = "Orijinalleri Mac’e veya USB belleğe kaydedin";
 "summary" = "Yeni — %@     Önceden kaydedilen — %@     Kalan — %@";
 "temporaryPreview" = "Bu pencereyi kapattığınızda geçici önizleme kopyası kaldırılır.";
+"transferInProgress" = "USB üzerinden başka bir dosya indiriliyor.";
 "trust" = "Mac’te bağlantıya izin verin ve iPhone’da Güven’e dokunun. Ardından listeyi yenileyin.";
 "type" = "Tür";
 "unavailable" = "Klasöre erişilemiyor. Diski kontrol edin.";

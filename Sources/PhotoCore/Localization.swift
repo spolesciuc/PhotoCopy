@@ -32,7 +32,12 @@ public enum AppLanguage: String, CaseIterable {
 
     private static let tables: [Self: Bundle] = {
         let directory = Bundle.main.resourceURL?.appendingPathComponent("PhotoCopy_PhotoCore.bundle")
-        let resources = directory.flatMap(Bundle.init(url:)) ?? .module
+        let installedBundle = directory.flatMap(Bundle.init(url:))
+        #if PHOTOCOPY_APP
+        guard let resources = installedBundle else { return [:] }
+        #else
+        let resources = installedBundle ?? .module
+        #endif
         return Dictionary(uniqueKeysWithValues: Self.allCases.compactMap { language in
             guard let url = resources.url(forResource: language.rawValue, withExtension: "lproj"),
                   let bundle = Bundle(url: url) else { return nil }

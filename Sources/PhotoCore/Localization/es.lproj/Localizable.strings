@@ -167,6 +167,7 @@
 "subtitle" = "Guarda originales en tu Mac o una memoria USB";
 "summary" = "Nuevos — %@     Ya guardados — %@     Pendientes — %@";
 "temporaryPreview" = "La copia temporal se elimina al cerrar esta ventana.";
+"transferInProgress" = "Ya hay otra descarga por USB en curso.";
 "trust" = "Permite la conexión en el Mac y pulsa Confiar en el iPhone. Después, actualiza la lista.";
 "type" = "Tipo";
 "unavailable" = "Carpeta no disponible. Comprueba la unidad.";

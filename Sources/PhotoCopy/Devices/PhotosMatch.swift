@@ -3,8 +3,6 @@ import Photos
 import CryptoKit
 import PhotoCore
 
-// A Photos match is an independent, explicit action. A USB pathname or a
-// matching filename alone is never enough to select an asset for deletion.
 struct PhotosMatch {
     let localID: String
     let modified: Date
@@ -68,8 +66,6 @@ struct PhotosMatch {
     }
 }
 
-// PhotoKit delivers one resource's chunks serially. Stream the digest rather
-// than allocating the entire movie or creating another multi-GB file.
 private final class ResourceDigest: @unchecked Sendable {
     private var hasher = SHA256()
     private let lock = NSLock()

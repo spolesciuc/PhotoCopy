@@ -68,6 +68,7 @@ final class USBSource: NSObject, @preconcurrency ICDeviceBrowserDelegate, @preco
     }
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
+        guard browser === self.browser else { return }
         didRemove(device)
     }
 
@@ -150,113 +151,30 @@ final class USBSource: NSObject, @preconcurrency ICDeviceBrowserDelegate, @preco
         scan?.cancel()
         scan = Task {
             changed(.scanning(100))
-            var all = (camera.mediaFiles ?? []).compactMap { $0 as? ICCameraFile }
-            var seen = Set<ObjectIdentifier>()
-            var entries: [(ICCameraFile, String, Media.Kind, String, [String])] = []
-            var photos = PhotoPairs()
-            let deviceID = camera.persistentIDString ?? camera.uuidString ?? camera.name ?? "iPhone"
-            var i = 0
-            while i < all.count {
-                if i % 128 == 0 {
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
+            do {
+                let catalog = try await PhoneCatalog.read(camera) { [weak self, weak camera] file, target in
+                    guard let self, let camera else { throw CancellationError() }
+                    try await self.fetch(file, camera: camera, target: target)
                 }
-                let file = all[i]
-                i += 1
-                guard seen.insert(ObjectIdentifier(file)).inserted else { continue }
-                if let raw = file.pairedRawImage { all.append(raw) }
-                all.append(contentsOf: (file.sidecarFiles ?? []).compactMap { $0 as? ICCameraFile })
-                let name = file.name ?? file.originalFilename ?? "IMG_\(file.ptpObjectHandle)"
-                guard let kind = Media.classify(name: name, uti: file.uti, raw: file.isRaw) else { continue }
-                let parent = file.parentFolder?.name ?? ""
-                let keys = PhotoPairs.identifiers(for: name, in: parent, groups: [file.groupUUID, file.relatedUUID])
-                if kind == .photo {
-                    photos.add(keys, date: file.exifCreationDate ?? file.creationDate ?? file.fileCreationDate)
-                }
-                entries.append((file, name, kind, parent, keys))
+                guard !Task.isCancelled, camera === phone else { return }
+                records = catalog.records
+                changed(.ready(catalog.items, camera.iCloudPhotosEnabled))
+            } catch is CancellationError {
+                return
+            } catch {
+                if camera === phone { changed(.failed(error.localizedDescription)) }
             }
-            var result: [Media] = []
-            var mapped = [String: PhoneItem]()
-            var ambiguous = Set<String>()
-            for (index, entry) in entries.enumerated() {
-                if index % 128 == 0 {
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                }
-                let (file, name, kind, parent, keys) = entry
-                let capture = file.exifCreationDate ?? file.creationDate ?? file.fileCreationDate
-                guard let (resolved, date) = photos.resolve(kind, ids: keys, date: capture) else { continue }
-                let modified = file.fileModificationDate ?? file.modificationDate
-                let id = ["usb", deviceID, parent, name, file.originatingAssetID ?? "",
-                          String(file.fileSize), String(date?.timeIntervalSince1970 ?? 0),
-                          String(modified?.timeIntervalSince1970 ?? 0)].joined(separator: "\u{1F}")
-                let media = Media(id: id, name: name, date: date, size: file.fileSize,
-                                    kind: resolved) { [weak self] url in
-                    guard let self else { throw CancellationError() }
-                    try await self.fetch(file, camera: camera, target: url)
-                }
-                result.append(media)
-                if mapped[id] != nil { ambiguous.insert(id) }
-                mapped[id] = PhoneItem(media, file: file, camera: camera)
-            }
-            guard !Task.isCancelled, camera === phone else { return }
-            for id in ambiguous { mapped.removeValue(forKey: id) }
-            records = mapped
-            changed(.ready(result, camera.iCloudPhotosEnabled))
         }
     }
 
     private func fetch(_ file: ICCameraFile, camera: ICCameraDevice, target: URL) async throws {
-        guard camera === phone, camera.hasOpenSession else { throw CancellationError() }
+        guard camera === phone, camera.hasOpenSession, !camera.isAccessRestrictedAppleDevice else {
+            throw CancellationError()
+        }
+        guard transfer == nil else { throw CopyProblem(tr("transferInProgress")) }
         let request = USBTransfer()
         transfer = request
         defer { transfer = nil }
         try await request.run(file, target: target)
-    }
-}
-
-// The phone may be disconnected before Image Capture sends its completion.
-// Take the continuation only once, including when a callback arrives late.
-@MainActor
-private final class USBTransfer {
-    var progress: Progress?
-    var continuation: CheckedContinuation<Void, Error>?
-
-    func run(_ file: ICCameraFile, target: URL) async throws {
-        try await withTaskCancellationHandler(operation: {
-            try Task.checkCancellation()
-            try await withCheckedThrowingContinuation { continuation in
-                self.continuation = continuation
-                let options: [ICDownloadOption: Any] = [
-                    .downloadsDirectoryURL: target.deletingLastPathComponent(),
-                    .saveAsFilename: target.lastPathComponent,
-                    .overwrite: false, .deleteAfterSuccessfulDownload: false, .sidecarFiles: false
-                ]
-                progress = file.requestDownload(options: options) { [weak self] saved, error in
-                    Task { @MainActor in
-                        guard let self, let continuation = self.continuation else { return }
-                        self.continuation = nil
-                        do {
-                            if let error { throw error }
-                            if !FileManager.default.fileExists(atPath: target.path), let saved {
-                                let name = (saved as NSString).lastPathComponent
-                                guard !name.isEmpty && name != "." && name != ".." else {
-                                    throw CopyProblem(tr("unknownName"))
-                                }
-                                let actual = target.deletingLastPathComponent().appendingPathComponent(name)
-                                try FileManager.default.moveItem(at: actual, to: target)
-                            }
-                            continuation.resume()
-                        } catch { continuation.resume(throwing: error) }
-                    }
-                }
-            }
-        }, onCancel: { Task { @MainActor in self.cancel() } })
-    }
-
-    func cancel() {
-        progress?.cancel()
-        continuation?.resume(throwing: CancellationError())
-        continuation = nil
     }
 }

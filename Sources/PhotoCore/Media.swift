@@ -64,8 +64,6 @@ public struct CopyReport {
     public init(total: Int) { status = CopyStatus(total: total) }
 }
 
-// Image Capture can present Live Photos as two independent files. Prefer the
-// device's group identifier and fall back to a matching name in the same folder.
 public struct PhotoPairs {
     private var dates: [String: Date] = [:]
     private var keys: Set<String> = []

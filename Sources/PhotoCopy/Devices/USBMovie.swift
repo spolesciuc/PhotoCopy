@@ -3,8 +3,6 @@ import AVFoundation
 import UniformTypeIdentifiers
 import PhotoCore
 
-// A private URL scheme lets AVFoundation request just the byte ranges needed
-// for playback and seeking. No HTTP server or video file is created.
 @MainActor
 final class USBMovie: NSObject, @preconcurrency AVAssetResourceLoaderDelegate {
     let asset: AVURLAsset

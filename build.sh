@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-swift build -c release
+swift build -c release -Xswiftc -DPHOTOCOPY_APP
 products="$(swift build -c release --show-bin-path)"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
 app="dist/PhotoCopy-Mac-$version/PhotoCopy.app"
@@ -9,12 +9,13 @@ contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp Resources/Info.plist "$contents/Info.plist"
 cp "$products/PhotoCopy" "$contents/MacOS/PhotoCopy"
+strip -S "$contents/MacOS/PhotoCopy"
 ditto "$products/PhotoCopy_PhotoCore.bundle" "$contents/Resources/PhotoCopy_PhotoCore.bundle"
 for language in en ru es tr; do
     mkdir -p "$contents/Resources/$language.lproj"
     cp "Resources/$language.lproj/InfoPlist.strings" "$contents/Resources/$language.lproj/"
 done
-swiftc -parse-as-library Sources/PhotoCopy/Artwork.swift Tools/Icon.swift -o .build/icon-maker
+swiftc -parse-as-library Sources/PhotoCopy/Interface/Artwork.swift Tools/Icon.swift -o .build/icon-maker
 .build/icon-maker .build/icon.png
 mkdir -p .build/AppIcon.iconset
 for size in 16 32 128 256 512; do
