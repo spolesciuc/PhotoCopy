@@ -1,0 +1,4 @@
+"CFBundleName" = "iPhone Fotoğrafları";
+"CFBundleDisplayName" = "iPhone Fotoğrafları";
+"NSCameraUsageDescription" = "Bağlı iPhone’daki dosyaları okumak ve kopyalamak için.";
+"NSPhotoLibraryUsageDescription" = "Fotoğraflar’da tam eşleşme bulmak ve yalnızca onayınızla silmek için.";

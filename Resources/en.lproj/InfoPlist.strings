@@ -1,0 +1,4 @@
+"CFBundleName" = "iPhone Photos";
+"CFBundleDisplayName" = "iPhone Photos";
+"NSCameraUsageDescription" = "Read and copy files from your connected iPhone.";
+"NSPhotoLibraryUsageDescription" = "Find an exact match in Photos and delete it only with your confirmation.";

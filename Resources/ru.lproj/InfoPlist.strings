@@ -1,0 +1,4 @@
+"CFBundleName" = "Фото с iPhone";
+"CFBundleDisplayName" = "Фото с iPhone";
+"NSCameraUsageDescription" = "Для чтения и копирования файлов с подключённого iPhone.";
+"NSPhotoLibraryUsageDescription" = "Для поиска точного совпадения в «Фото» и удаления только после вашего подтверждения.";
